@@ -3,13 +3,22 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
 /* Folga em volta do painel para a sombra esfumar inteira: a janela é transparente e corta o que passa da borda
    (com pouca folga a sombra virava um retângulo escuro). O WIDTH de electron/palette.js soma estas laterais. */
 .pl-root {
+  position: relative; isolation: isolate;
   padding: 20px 36px 52px;
   font-family: var(--tk-font-sans); font-size: var(--tk-fs-md); line-height: var(--tk-lh-normal); color: var(--tk-text);
   -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11";
 }
 /* Ocupa a janela toda (menos a folga): vence o width fixo de .tk-palette:not(.has-preview) do DS. */
+/* A sombra grande fica no ::before (filtro #pl-shadow do palette.html, com dithering); no painel, só o contorno e uma
+   sombra curta de contato. */
 .pl-root .tk-palette.pl-panel { width: 100%; max-width: none;
-  box-shadow: var(--tk-inner-highlight), 0 0 0 1px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.25), 0 14px 32px rgba(0,0,0,.45); }
+  box-shadow: var(--tk-inner-highlight), 0 0 0 1px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.2); }
+/* Silhueta do painel deslocada 12px para baixo; o filtro desfoca e esfuma dentro da folga do .pl-root. */
+.pl-root::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: 32px; left: 36px; right: 36px; bottom: 40px;
+  border-radius: var(--tk-radius-xl); background: #000; filter: url(#pl-shadow);
+}
 @media (prefers-reduced-motion: reduce) { .pl-panel { animation: none; } }
 
 .tk-palette__search input::placeholder { color: var(--tk-text-3); }

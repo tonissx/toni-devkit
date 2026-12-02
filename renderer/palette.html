@@ -10,6 +10,22 @@
   <link rel="stylesheet" href="ai.css">
 </head>
 <body>
+  <!-- Sombra do painel com dithering (usada em .pl-root::before, ver palette.css): desfoque + um ruído leve só onde há
+       sombra. Sem o ruído, o degradê escuro sobre fundo escuro tem poucos tons e aparece em faixas (banding). -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <filter id="pl-shadow" x="-25%" y="-40%" width="150%" height="180%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14" result="blur"/>
+      <!-- sombra: até 55% de opacidade -->
+      <feComponentTransfer in="blur" result="shadow"><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <!-- máscara: 1 onde há sombra, 0 fora (o ruído não pode sujar a área transparente da janela) -->
+      <feComponentTransfer in="blur" result="mask"><feFuncA type="linear" slope="60"/></feComponentTransfer>
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="3" result="noiseRgb"/>
+      <feColorMatrix in="noiseRgb" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  2.5 0 0 0 -0.75" result="noise"/>
+      <feComposite in="noise" in2="mask" operator="in" result="maskedNoise"/>
+      <!-- sombra ± ~1,75% de opacidade de ruído -->
+      <feComposite in="shadow" in2="maskedNoise" operator="arithmetic" k2="1" k3="0.035" k4="-0.0175"/>
+    </filter>
+  </svg>
   <div id="root"></div>
   <script src="vendor/react.production.min.js"></script>
   <script src="vendor/react-dom.production.min.js"></script>
