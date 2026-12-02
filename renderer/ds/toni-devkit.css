@@ -367,6 +367,38 @@
   --tk-syn-fn:#61AFEF;
 }
 
+/* Ayu Dark — paleta oficial (github.com/ayu-theme/ayu-colors, variante dark).
+   text-2/text-3 clareados para contraste na interface (texto ≥ 9:1, secundário ≥ 6:1, terciário ≥ 4,3:1). */
+[data-theme="ayu-dark"]{
+  --tk-bg:#0B0E14;
+  --tk-surface-1:#0D1017;
+  --tk-surface-2:#11151C;
+  --tk-surface-3:#161B24;
+  --tk-surface-4:#1E2430;
+  --tk-border:#1B1F29;
+  --tk-border-strong:#262C38;
+  --tk-highlight:rgba(255,255,255,.05);
+  --tk-overlay:rgba(5,7,10,.72);
+  --tk-text:#BFBDB6;
+  --tk-text-2:#9A9A93;
+  --tk-text-3:#7C8089;
+  --tk-text-inv:#0B0E14;
+  --tk-accent:#E6B450;
+  --tk-accent-hover:#D9A53E;
+  --tk-accent-text:#FFB454;
+  --tk-on-accent:#0B0E14;
+  --tk-green-900:#1F2A16;
+  --tk-dot-off:rgba(255,255,255,.10);
+  --tk-syn-key:#59C2FF;
+  --tk-syn-string:#AAD94C;
+  --tk-syn-number:#D2A6FF;
+  --tk-syn-keyword:#FF8F40;
+  --tk-syn-bool:#95E6CB;
+  --tk-syn-comment:#646B76;
+  --tk-syn-punct:#BFBDB6;
+  --tk-syn-fn:#FFB454;
+}
+
 :root{
   --tk-font-sans:"Geist","Inter",system-ui,sans-serif;
   --tk-font-mono:"Geist Mono","JetBrains Mono",ui-monospace,monospace;
