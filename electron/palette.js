@@ -13,12 +13,14 @@ const ACCELERATOR = 'Control+Alt+Space';
 const WIDTH = 632; // painel de 560px + 36px de folga de cada lado para a sombra (ver .pl-root em renderer/palette.css)
 const MIN_HEIGHT = 64;
 const MAX_HEIGHT = 588;
+const REVEAL_MS = 250; // limite para aparecer se o aviso do renderer não chegar
 
 let win = null;
 let loaded = false;
 let pendingShow = null;
 let pendingRuns = []; // comandos de Smart Binds disparados antes de a palette terminar de carregar
 let status = { accelerator: ACCELERATOR, registered: false };
+let revealTimer = null;
 
 function create() {
   loaded = false;
@@ -79,15 +81,30 @@ function showNow(source) {
   if (!loaded) { pendingShow = source; return; }
   const { workArea: wa } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const [, h] = win.getSize();
+  // Abre invisível: o win.show() reexibe o último quadro da abertura anterior (painel cheio) e logo em seguida o
+  // renderer remonta o painel com a animação do zero — a palette piscava (aparece, some, aparece). Ela só fica
+  // visível quando o renderer avisa que pintou o painel novo (palette:painted → reveal), ou após REVEAL_MS.
+  win.setOpacity(0);
   win.setBounds({ x: Math.round(wa.x + (wa.width - WIDTH) / 2), y: Math.round(wa.y + wa.height * 0.2), width: WIDTH, height: h });
   win.show();
   win.focus();
   win.webContents.focus();
   win.webContents.send('palette:opened', { source });
+  clearTimeout(revealTimer);
+  revealTimer = setTimeout(reveal, REVEAL_MS);
+}
+
+/** Torna a palette visível (chamado pelo renderer depois de pintar o painel novo). */
+function reveal() {
+  clearTimeout(revealTimer);
+  revealTimer = null;
+  if (win && !win.isDestroyed()) win.setOpacity(1);
 }
 
 function hide() {
   // Ao esconder, o Windows devolve o foco para a janela que estava ativa antes.
+  clearTimeout(revealTimer);
+  revealTimer = null;
   if (win && win.isVisible()) win.hide();
 }
 
@@ -123,4 +140,4 @@ function registerShortcut() {
   return status;
 }
 
-module.exports = { create, show, hide, toggle, run, resize, registerShortcut, setBeforeShow, getStatus: () => status, ACCELERATOR };
+module.exports = { create, show, hide, toggle, reveal, run, resize, registerShortcut, setBeforeShow, getStatus: () => status, ACCELERATOR };

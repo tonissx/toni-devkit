@@ -396,6 +396,7 @@ ipcMain.on('palette:hide', (_e, opts) => {
   if (opts && opts.restore) snippetPaster.restoreFocus().catch(() => {}); else snippetPaster.forget();
 });
 ipcMain.on('palette:resize', (_e, height) => palette.resize(height));
+ipcMain.on('palette:painted', () => palette.reveal());
 ipcMain.handle('palette:status', () => palette.getStatus());
 
 /* ─────────────── Smart Binds (atalhos globais → comandos da palette) ─────────────── */

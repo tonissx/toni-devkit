@@ -393,6 +393,14 @@ export function Palette() {
     return () => ro.disconnect();
   }, [openKey, !!quick]);
 
+  // A janela abre invisível (ver showNow em electron/palette.js): depois que o painel remontado é pintado, ela aparece.
+  // Dois rAF = o quadro com o painel novo já foi para a tela.
+  React.useEffect(() => {
+    if (!openKey) return undefined;
+    let id = requestAnimationFrame(() => { id = requestAnimationFrame(() => window.devkit.palette.painted()); });
+    return () => cancelAnimationFrame(id);
+  }, [openKey]);
+
   React.useEffect(() => {
     const el = listRef.current && listRef.current.querySelector('[aria-selected="true"]');
     if (el) el.scrollIntoView({ block: 'nearest' });
@@ -609,7 +617,7 @@ export function Palette() {
   };
 
   return (
-    <div className="pl-root">
+    <div key={openKey} className="pl-root">
       <div key={openKey} ref={panelRef} className="tk-palette pl-panel" role="dialog" aria-label="Command palette" aria-busy={!!busy}>
         {quick ? (
           <QuickNote key={quick.id} initial={quick} onClose={close} onOpenInApp={(id) => window.devkit.notes.open({ id })} />

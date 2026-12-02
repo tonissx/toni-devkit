@@ -18,8 +18,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; }
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   top: 32px; left: 36px; right: 36px; bottom: 40px;
   border-radius: var(--tk-radius-xl); background: #000; filter: url(#pl-shadow);
+  animation: tk-pop-in var(--tk-dur) var(--tk-ease); /* entra junto com o painel (o .pl-root remonta a cada abertura) */
 }
-@media (prefers-reduced-motion: reduce) { .pl-panel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-panel, .pl-root::before { animation: none; } }
 
 .tk-palette__search input::placeholder { color: var(--tk-text-3); }
 .pl-chip {
