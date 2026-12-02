@@ -9,6 +9,7 @@ const THEMES = [
   { value: 'tokyo-nightstorm', label: 'Tokyo Night Storm' },
   { value: 'night-owl', label: 'Night Owl' },
   { value: 'one-dark', label: 'Atom One Dark' },
+  { value: 'ayu-dark', label: 'Ayu Dark' },
 ];
 
 /** Tema efetivo para data-theme ('system' segue o SO). */
