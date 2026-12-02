@@ -110,6 +110,13 @@ function hide() {
 
 const isOpen = () => !!(win && win.isVisible() && win.isFocused());
 
+/** HWND da janela da palette (string de dígitos, como o electron/winfocus.js devolve) ou null. */
+function hwnd() {
+  if (!win || win.isDestroyed()) return null;
+  const b = win.getNativeWindowHandle();
+  return String(b.length >= 8 ? b.readBigUInt64LE(0) : b.readUInt32LE(0));
+}
+
 function toggle(source) {
   if (isOpen()) hide(); else show(source);
 }
@@ -140,4 +147,4 @@ function registerShortcut() {
   return status;
 }
 
-module.exports = { create, show, hide, toggle, reveal, run, resize, registerShortcut, setBeforeShow, getStatus: () => status, ACCELERATOR };
+module.exports = { create, show, hide, toggle, reveal, hwnd, run, resize, registerShortcut, setBeforeShow, getStatus: () => status, ACCELERATOR };

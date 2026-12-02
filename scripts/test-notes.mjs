@@ -1284,6 +1284,36 @@ test('paste: Esc devolve o foco uma vez; forget descarta o alvo; focus que falha
   assert.deepEqual(bad.calls, ['fg', 'focus:4242', 'paste:0']);
 });
 
+test('restoreIfOrphaned: devolve o foco só se ninguém o pegou depois de a palette fechar', async () => {
+  const mk = (w) => createPaster({ clipboard: { readText: () => '', writeText() {} }, win: w, sleep: async () => {}, hide() {}, notify() {} });
+  // ninguém em primeiro plano (o Windows não devolveu o foco) → volta para a janela guardada
+  const w0 = fakeWin(); const p0 = mk(w0);
+  await p0.capture(); w0.calls.length = 0;
+  w0.foreground = async () => { w0.calls.push('fg'); return null; };
+  assert.equal(await p0.restoreIfOrphaned(['777']), true);
+  assert.deepEqual(w0.calls, ['fg', 'focus:4242']);
+  assert.equal(await p0.restoreIfOrphaned(['777']), false); // o alvo foi consumido
+  // a própria palette (escondida) ainda consta como primeiro plano → também devolve
+  const w1 = fakeWin(); const p1 = mk(w1);
+  await p1.capture(); w1.calls.length = 0;
+  w1.foreground = async () => { w1.calls.push('fg'); return '777'; };
+  assert.equal(await p1.restoreIfOrphaned(['777']), true);
+  assert.deepEqual(w1.calls, ['fg', 'focus:4242']);
+  // outra janela pegou o foco (ferramenta do Devkit, navegador) → não rouba
+  const w2 = fakeWin(); const p2 = mk(w2);
+  await p2.capture(); w2.calls.length = 0;
+  w2.foreground = async () => { w2.calls.push('fg'); return '9999'; };
+  assert.equal(await p2.restoreIfOrphaned(['777']), false);
+  assert.deepEqual(w2.calls, ['fg']);
+  // o foco já voltou sozinho para a janela guardada → nada a fazer
+  const w3 = fakeWin(); const p3 = mk(w3);
+  await p3.capture(); w3.calls.length = 0;
+  assert.equal(await p3.restoreIfOrphaned(['777']), true);
+  assert.deepEqual(w3.calls, ['fg']);
+  // sem janela guardada → nada
+  assert.equal(await mk(fakeWin()).restoreIfOrphaned(['777']), false);
+});
+
 test('paste: cadeia de reserva — paste → keys do auxiliar → SendKeys avulso', async () => {
   const mk = (win, sent, notes = []) => createPaster({
     clipboard: { readText: () => '', writeText() {} }, win, sleep: async () => {}, hide() {}, notify: (r) => notes.push(r.message),
