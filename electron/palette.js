@@ -10,9 +10,9 @@ const { BrowserWindow, globalShortcut, screen } = require('electron');
 const path = require('node:path');
 
 const ACCELERATOR = 'Control+Alt+Space';
-const WIDTH = 680;
+const WIDTH = 632; // painel de 560px + 36px de folga de cada lado para a sombra (ver .pl-root em renderer/palette.css)
 const MIN_HEIGHT = 64;
-const MAX_HEIGHT = 540;
+const MAX_HEIGHT = 588;
 
 let win = null;
 let loaded = false;

@@ -383,7 +383,10 @@ export function Palette() {
   React.useEffect(() => {
     const el = panelRef.current;
     if (!el) return undefined;
-    const send = () => window.devkit.palette.resize(el.getBoundingClientRect().height + 24);
+    // Soma a folga vertical do .pl-root (espaço da sombra), lida do CSS para não ficar duplicada aqui.
+    const root = el.closest('.pl-root');
+    const pad = root ? parseFloat(getComputedStyle(root).paddingTop) + parseFloat(getComputedStyle(root).paddingBottom) : 0;
+    const send = () => window.devkit.palette.resize(el.getBoundingClientRect().height + pad);
     const ro = new ResizeObserver(send);
     ro.observe(el);
     send();
