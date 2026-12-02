@@ -48,6 +48,8 @@ contextBridge.exposeInMainWorld('devkit', {
     hide: (opts) => ipcRenderer.send('palette:hide', opts),
     resize: (height) => ipcRenderer.send('palette:resize', height),
     status: () => ipcRenderer.invoke('palette:status'),
+    /** O painel novo já foi pintado: a janela (aberta invisível) pode aparecer. */
+    painted: () => ipcRenderer.send('palette:painted'),
     onOpened: (cb) => {
       const h = (_e, info) => cb(info);
       ipcRenderer.on('palette:opened', h);

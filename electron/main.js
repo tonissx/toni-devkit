@@ -390,12 +390,19 @@ ipcMain.handle('file:open-text', async (e) => {
 
 /* ─────────────── Command palette, janela principal e sistema ─────────────── */
 ipcMain.on('palette:toggle', () => palette.toggle('app'));
-// restore: Esc na palette aberta por atalho → o foco volta para o programa que estava na frente.
+// Foco ao fechar (a janela que estava na frente é guardada ao abrir — ver setBeforeShow):
+//   restore: true   → Esc: volta para ela;
+//   restore: 'auto' → comando que agiu ali mesmo (copiar, tema…): volta só se nenhuma outra janela pegou o foco;
+//   sem restore     → o comando abriu algo (ferramenta, nota, navegador): o foco fica com o que abriu.
 ipcMain.on('palette:hide', (_e, opts) => {
   palette.hide();
-  if (opts && opts.restore) snippetPaster.restoreFocus().catch(() => {}); else snippetPaster.forget();
+  const restore = opts && opts.restore;
+  if (restore === 'auto') snippetPaster.restoreIfOrphaned([palette.hwnd()].filter(Boolean)).catch(() => {});
+  else if (restore) snippetPaster.restoreFocus().catch(() => {});
+  else snippetPaster.forget();
 });
 ipcMain.on('palette:resize', (_e, height) => palette.resize(height));
+ipcMain.on('palette:painted', () => palette.reveal());
 ipcMain.handle('palette:status', () => palette.getStatus());
 
 /* ─────────────── Smart Binds (atalhos globais → comandos da palette) ─────────────── */
@@ -420,7 +427,9 @@ const copySelection = createSelectionCopier({ clipboard, win: winHelper });
 const snippetPaster = createPaster({ clipboard, win: winHelper, hide: () => palette.hide(), notify: (r) => binds.notify(r) });
 ipcMain.handle('snippet:paste', (_e, payload) => snippetPaster.paste(payload && typeof payload === 'object' ? payload : {}));
 // Abertura por atalho: guarda a janela ativa (o foco volta para ela ao colar ou no Esc). Outras origens esquecem a antiga.
-palette.setBeforeShow((source) => (source === 'shortcut' || source === 'snippets' ? snippetPaster.capture() : snippetPaster.forget()));
+// Guarda a janela que estava na frente, venha a palette de onde vier (atalho, Ctrl+K no app, bandeja): é para onde o
+// foco volta ao fechar e onde o snippet é colado.
+palette.setBeforeShow(() => snippetPaster.capture());
 
 ipcMain.on('app:open', (_e, route, params) => {
   palette.hide();

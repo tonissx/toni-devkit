@@ -16,6 +16,7 @@ const MAX_BACK = 2000;
 const FOCUS_MS = 120;   // tempo para a palette sumir antes de devolver o foco
 const AFTER_FOCUS_MS = 80; // tempo para o programa receber o foco antes das teclas
 const SETTLE_MS = 250;  // tempo para o programa ler o clipboard antes de restaurá-lo
+const ORPHAN_MS = 150;  // depois de a palette fechar, tempo para outra janela (ferramenta, navegador) pegar o foco
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -62,6 +63,22 @@ function createPaster({ clipboard, hide, notify, win = null, sendKeys = sendKeys
     return win.focus(t);
   }
 
+  /**
+   * Depois de um comando que age ali mesmo (copiar, trocar tema…): devolve o foco à janela guardada só se ninguém o
+   * pegou — o Windows nem sempre devolve sozinho. `own`: janelas do próprio Devkit que não contam como "pegou o foco"
+   * (a palette escondida). Se outra janela está na frente (ferramenta aberta, navegador), deixa como está. Consome o alvo.
+   */
+  async function restoreIfOrphaned(own = []) {
+    const t = target;
+    target = null;
+    if (!t || !win) return false;
+    await sleep(ORPHAN_MS);
+    const fg = await win.foreground();
+    if (fg === t) return true;
+    if (fg && !own.includes(fg)) return false;
+    return win.focus(t);
+  }
+
   /** Cola `code` (com as {{variáveis}}) no programa em foco. Devolve { pasted: boolean }. */
   async function paste({ code, title } = {}) {
     // `await` em toda leitura: conforme a versão do Electron o clipboard devolve valor direto ou Promise (ver selection.js).
@@ -104,7 +121,7 @@ function createPaster({ clipboard, hide, notify, win = null, sendKeys = sendKeys
     else clipboard.writeText(prevText);
     return { pasted: true };
   }
-  return { paste, capture, forget, restoreFocus };
+  return { paste, capture, forget, restoreFocus, restoreIfOrphaned };
 }
 
 module.exports = { createPaster, keysFor, MAX_BACK };
