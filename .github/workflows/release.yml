@@ -71,6 +71,24 @@ jobs:
           DEVKIT_GOOGLE_CLIENT_ID: ${{ secrets.DEVKIT_GOOGLE_CLIENT_ID }}
           DEVKIT_GOOGLE_CLIENT_SECRET: ${{ secrets.DEVKIT_GOOGLE_CLIENT_SECRET }}
         run: node scripts/embed-google-client.mjs
+      # O electron-builder procura a release na listagem /releases (não por tag). Logo depois do `gh release create`
+      # do job version a listagem às vezes ainda não traz a release nova: ele tenta criá-la e leva 422 already_exists
+      # (v0.1.109, v0.1.110). Espera ela aparecer na listagem antes de publicar.
+      - name: Espera a release aparecer na listagem
+        shell: bash
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          for i in $(seq 1 36); do
+            if gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' | grep -qx "$TAG"; then
+              echo "A release $TAG já aparece na listagem."
+              exit 0
+            fi
+            echo "A release $TAG ainda não aparece na listagem (tentativa $i), aguardando..."
+            sleep 5
+          done
+          echo "::error::A release $TAG não apareceu na listagem /releases em 3 minutos."
+          exit 1
       - run: npx electron-builder ${{ matrix.args }} --publish always --config.extraMetadata.version=${{ needs.version.outputs.version }}
 
   # Checksums + atestado de procedência (SLSA) dos instaladores, para quem quiser verificar o download.
