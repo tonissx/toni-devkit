@@ -2252,3 +2252,13 @@ html, body { margin: 0; height: 100%; background: var(--tk-bg); }
   padding-top: 10px;
   margin-top: -4px;
 }
+
+/* Minimapa do Diff Checker */
+.dfc-wrap { flex: 1; min-height: 0; display: flex; }
+.dfc-map { width: 112px; flex-shrink: 0; display: flex; flex-direction: column; border-left: 1px solid var(--tk-border); background: var(--tk-surface-1); }
+.dfc-map.is-collapsed { width: 24px; }
+.dfc-map__toggle { height: 24px; border: 0; border-bottom: 1px solid var(--tk-border); background: transparent; color: var(--tk-text-3); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.dfc-map__toggle:hover { color: var(--tk-accent-text); background: var(--tk-surface-2); }
+.dfc-map__body { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: pointer; touch-action: none; }
+.dfc-map__cv { display: block; width: 100%; }
+.dfc-map__view { position: absolute; left: 0; right: 0; min-height: 6px; background: color-mix(in srgb, var(--tk-text-3) 22%, transparent); pointer-events: none; }

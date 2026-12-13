@@ -37,6 +37,82 @@ function buildItems(rows, collapse, expanded) {
   return items;
 }
 
+const MAP_MAX_SCALE = 0.1;
+const MAP_CW = 1.1;
+const MAP_LANE = 10;
+
+function Minimap({ scrollRef, deps, collapsed, onToggle, canToggle }) {
+  const [v, setV] = React.useState({ top: 0, h: 0 });
+  const bodyRef = React.useRef(null), cvRef = React.useRef(null), sc = React.useRef(MAP_MAX_SCALE);
+
+  React.useLayoutEffect(() => {
+    const el = scrollRef.current, body = bodyRef.current, cv = cvRef.current;
+    if (!el || !body || !cv || collapsed) return;
+    const view = () => setV({ top: el.scrollTop * sc.current, h: el.clientHeight * sc.current });
+    const draw = () => {
+      const W = body.clientWidth, MH = body.clientHeight, H = el.scrollHeight || 1;
+      const s = sc.current = Math.min(MH / H, MAP_MAX_SCALE), dpr = window.devicePixelRatio || 1;
+      cv.width = W * dpr; cv.height = Math.max(Math.ceil(H * s), 1) * dpr;
+      cv.style.height = cv.height / dpr + 'px';
+      const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      const cs = getComputedStyle(body), col = (n) => cs.getPropertyValue(n).trim() || '#888';
+      const ink = { del: col('--tk-amber'), add: col('--tk-amber'), ctx: col('--tk-text-3') };
+      const o = el.getBoundingClientRect(), baseY = o.top - el.scrollTop;
+      const TW = W - MAP_LANE, scale = TW / Math.max(el.clientWidth, 1), bars = [];
+      el.querySelectorAll('.tk-diff__row:not(.is-empty)').forEach((row) => {
+        const t = row.querySelector('.tk-diff__text'); if (!t) return;
+        const r = row.getBoundingClientRect(), y = (r.top - baseY) * s, h = Math.max(r.height * s, 1);
+        const kind = row.classList.contains('is-del') ? 'del' : row.classList.contains('is-add') ? 'add' : 'ctx';
+        const x0 = (t.getBoundingClientRect().left - o.left) * scale;
+        
+        if (kind !== 'ctx') {
+          g.globalAlpha = .16; g.fillStyle = ink[kind]; g.fillRect(0, y, TW, h);
+          const last = bars[bars.length - 1];
+          if (last && last.kind === kind && y <= last.y + last.h + 1) last.h = Math.max(last.h, y + h - last.y);
+          else bars.push({ kind, y, h });
+        }
+        g.globalAlpha = .6; g.fillStyle = ink.ctx;
+        const bh = Math.max(h * .6, 1), by = y + (h - bh) / 2;
+        for (const m of t.textContent.matchAll(/\S+/g)) {
+          const x = x0 + m.index * MAP_CW; if (x >= TW) break;
+          g.fillRect(x, by, Math.min(m[0].length * MAP_CW, TW - x), bh);
+        }
+      });
+      g.globalAlpha = 1;
+      bars.forEach((k) => { g.fillStyle = ink[k.kind]; g.fillRect(TW + 1, k.y, MAP_LANE - 2, Math.max(k.h, 3)); });
+      view();
+    };
+    draw();
+    el.addEventListener('scroll', view, { passive: true });
+    const ro = new ResizeObserver(draw);
+    ro.observe(el); ro.observe(body);
+    return () => { el.removeEventListener('scroll', view); ro.disconnect(); };
+  }, [scrollRef, collapsed, ...deps]);
+
+  const seek = (e) => {
+    const el = scrollRef.current, r = bodyRef.current.getBoundingClientRect();
+    el.scrollTop = (e.clientY - r.top) / sc.current - el.clientHeight / 2;
+  };
+  const toggle = canToggle && (
+    <button type="button" className="dfc-map__toggle" onClick={onToggle}
+      title={collapsed ? 'Expandir minimapa' : 'Recolher minimapa'} aria-label={collapsed ? 'Expandir minimapa' : 'Recolher minimapa'}>
+      <Icon name={collapsed ? 'panel-right-open' : 'panel-right-close'} size={13} />
+    </button>
+  );
+  if (collapsed) return <div className="dfc-map is-collapsed">{toggle}</div>;
+  return (
+    <div className="dfc-map">
+      {toggle}
+      <div ref={bodyRef} className="dfc-map__body"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seek(e); }}
+        onPointerMove={(e) => { if (e.buttons) seek(e); }}>
+        <canvas ref={cvRef} className="dfc-map__cv" />
+        <div className="dfc-map__view" style={{ top: v.top, height: v.h }} />
+      </div>
+    </div>
+  );
+}
+
 const Cell = ({ kind, no, text, segs, lang }) => (
   <div className={'tk-diff__row is-' + kind}>
     <span className="tk-diff__no">{no}</span>
@@ -49,7 +125,7 @@ const Cell = ({ kind, no, text, segs, lang }) => (
  * Resultado do diff. Uma única área de scroll com uma linha de grid por item,
  * assim os dois lados ficam sempre alinhados (scroll sincronizado de graça).
  */
-export function DiffView({ result, view, granularity, collapse, compare, lang, current, onMerge, onPick }) {
+export function DiffView({ result, view, granularity, collapse, compare, lang, current, onMerge, onPick, minimap = 'toggle', mapOpen = true, onMapToggle }) {
   const { a, b } = result;
   const rows = React.useMemo(() => pairRows(result), [result]);
   const [expanded, setExpanded] = React.useState(() => new Set());
@@ -82,6 +158,14 @@ export function DiffView({ result, view, granularity, collapse, compare, lang, c
     'data-hunk-start': r.hunk >= 0 && (i === 0 || rows[i - 1].hunk !== r.hunk) ? r.hunk : undefined,
     onClick: r.hunk >= 0 && r.hunk !== current ? () => onPick(r.hunk) : undefined,
   });
+
+  const withMap = (content) => (
+    <div className="dfc-wrap">
+      <div ref={scrollRef} className="dfc-scroll tk-scroll">{content}</div>
+      {minimap !== 'off' && <Minimap scrollRef={scrollRef} deps={[items, view]}
+        canToggle={minimap === 'toggle'} collapsed={minimap === 'toggle' && !mapOpen} onToggle={onMapToggle} />}
+    </div>
+  );
 
   if (view === 'unified') {
     // Em cada bloco: todas as remoções e depois todas as adições (como no git).
@@ -116,12 +200,11 @@ export function DiffView({ result, view, granularity, collapse, compare, lang, c
         {block.filter((x) => x.row.b >= 0).map((x) => line(x, 'add'))}
       </div>);
     }
-    return <div ref={scrollRef} className="dfc-scroll tk-scroll">{out}</div>;
+    return withMap(out);
   }
 
-  return (
-    <div ref={scrollRef} className="dfc-scroll tk-scroll">
-      {items.map((it) => {
+  return withMap(
+      items.map((it) => {
         if (it.fold !== undefined) return fold(it);
         const r = it.row, i = it.i;
         const segs = r.t === 'mod' ? inline.get(i) : null;
@@ -144,7 +227,5 @@ export function DiffView({ result, view, granularity, collapse, compare, lang, c
               : <Cell kind="empty" />}
           </div>
         );
-      })}
-    </div>
-  );
+      }));
 }

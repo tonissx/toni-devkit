@@ -11,12 +11,16 @@ const {
   Alert, EmptyState, Badge,
 } = DS;
 
+const MAP_OPTIONS = [{ value: 'fixed', label: 'Fixo' }, { value: 'toggle', label: 'Recolhível' }, { value: 'off', label: 'Oculto' }];
+
 export const DEFAULT_DIFF_OPTIONS = {
   view: 'split',
   granularity: 'smart',
   ignoreWhitespace: false,
   ignoreCase: false,
   collapse: true,
+  minimap: 'toggle',
+  mapOpen: true,
   language: 'auto',
   live: true,
   editorsHidden: false,
@@ -198,7 +202,8 @@ export function DiffChecker({ toast, request }) {
       description={opts.ignoreWhitespace || opts.ignoreCase ? 'Considerando as opções de ignorar espaços/maiúsculas.' : 'Nenhuma diferença encontrada.'} /></div>;
   } else {
     body = <DiffView result={result} view={opts.view} granularity={opts.granularity} collapse={opts.collapse}
-      compare={cmpOpts} lang={lang} current={current} onMerge={merge} onPick={setCurrent} />;
+      compare={cmpOpts} lang={lang} current={current} onMerge={merge} onPick={setCurrent}
+      minimap={opts.minimap === 'fixed' ? 'fixed' : opts.minimap === 'off' ? 'off' : 'toggle'} mapOpen={opts.mapOpen} onMapToggle={() => set('mapOpen')(!opts.mapOpen)} />;
   }
 
   return (
@@ -221,6 +226,9 @@ export function DiffChecker({ toast, request }) {
         </Opt>
         <Opt label="Destaque">
           <SegmentedControl size="sm" options={GRAN_OPTIONS} value={opts.granularity} onChange={set('granularity')} />
+        </Opt>
+        <Opt label="Minimapa">
+          <SegmentedControl size="sm" options={MAP_OPTIONS} value={opts.minimap} onChange={set('minimap')} />
         </Opt>
         <Opt label="Sintaxe">
           <Select options={LANG_OPTIONS} value={opts.language} onChange={set('language')} style={{ width: 128 }} />
