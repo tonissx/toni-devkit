@@ -37,75 +37,87 @@ function buildItems(rows, collapse, expanded) {
   return items;
 }
 
-/**
- * Minimap das diferenças (como a régua do VS Code): uma faixa ao lado da rolagem com um marcador por trecho alterado,
- * na posição proporcional ao conteúdo real (mede as linhas no DOM, então respeita quebra de linha e trechos recolhidos).
- * A janela visível aparece em destaque; clicar ou arrastar rola o resultado.
- */
-function Minimap({ scrollRef, deps, current, onPick }) {
-  const [marks, setMarks] = React.useState([]); // { top, h, k, hunk } em fração (0–1) do conteúdo
-  const [thumb, setThumb] = React.useState({ top: 0, h: 1 });
-  const trackRef = React.useRef(null);
-  const raf = React.useRef(0);
+const MAP_MAX_SCALE = 0.1;
+const MAP_CW = 1.1;
+const MAP_LANE = 10;
 
-  const measure = React.useCallback(() => {
-    const el = scrollRef.current;
-    if (!el || !el.scrollHeight) return;
-    const H = el.scrollHeight;
-    const out = [];
-    el.querySelectorAll('[data-k]').forEach((n) => {
-      const k = n.getAttribute('data-k'), hunk = Number(n.getAttribute('data-h'));
-      const last = out[out.length - 1];
-      const top = n.offsetTop, bottom = top + n.offsetHeight;
-      // Linhas coladas do mesmo trecho viram um marcador só.
-      if (last && last.hunk === hunk && last.k === k && top - last.bottom <= 1) last.bottom = bottom;
-      else out.push({ top, bottom, k, hunk });
-    });
-    setMarks(out.map((m) => ({ top: m.top / H, h: (m.bottom - m.top) / H, k: m.k, hunk: m.hunk })));
-  }, [scrollRef]);
+function Minimap({ scrollRef, deps, current, onPick, collapsed, onToggle, canToggle }) {
+  const [v, setV] = React.useState({ top: 0, h: 0 });
+  const bodyRef = React.useRef(null), cvRef = React.useRef(null), barsRef = React.useRef([]), sc = React.useRef(MAP_MAX_SCALE);
 
-  const syncThumb = React.useCallback(() => {
-    const el = scrollRef.current;
-    if (!el || !el.scrollHeight) return;
-    setThumb({ top: el.scrollTop / el.scrollHeight, h: Math.min(1, el.clientHeight / el.scrollHeight) });
-  }, [scrollRef]);
-
-  React.useLayoutEffect(() => { measure(); syncThumb(); }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-
-  React.useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return undefined;
-    const onScroll = () => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; syncThumb(); }); };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    const ro = new ResizeObserver(() => { measure(); syncThumb(); });
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    return () => { el.removeEventListener('scroll', onScroll); ro.disconnect(); if (raf.current) cancelAnimationFrame(raf.current); raf.current = 0; };
-  }, [scrollRef, measure, syncThumb]);
+  React.useLayoutEffect(() => {
+    const el = scrollRef.current, body = bodyRef.current, cv = cvRef.current;
+    if (!el || !body || !cv || collapsed) return;
+    const view = () => setV({ top: el.scrollTop * sc.current, h: el.clientHeight * sc.current });
+    const draw = () => {
+      const W = body.clientWidth, MH = body.clientHeight, H = el.scrollHeight || 1;
+      const s = sc.current = Math.min(MH / H, MAP_MAX_SCALE), dpr = window.devicePixelRatio || 1;
+      cv.width = W * dpr; cv.height = Math.max(Math.ceil(H * s), 1) * dpr;
+      cv.style.height = cv.height / dpr + 'px';
+      const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      const cs = getComputedStyle(body), col = (n) => cs.getPropertyValue(n).trim() || '#888';
+      const ink = { del: col('--tk-amber'), add: col('--tk-amber'), ctx: col('--tk-text-3') };
+      const o = el.getBoundingClientRect(), baseY = o.top - el.scrollTop;
+      const TW = W - MAP_LANE, scale = TW / Math.max(el.clientWidth, 1), bars = barsRef.current = [];
+      el.querySelectorAll('.tk-diff__row:not(.is-empty)').forEach((row) => {
+        const t = row.querySelector('.tk-diff__text'); if (!t) return;
+        const r = row.getBoundingClientRect(), y = (r.top - baseY) * s, h = Math.max(r.height * s, 1);
+        const kind = row.classList.contains('is-del') ? 'del' : row.classList.contains('is-add') ? 'add' : 'ctx';
+        const x0 = (t.getBoundingClientRect().left - o.left) * scale;
+        
+        if (kind !== 'ctx') {
+          g.globalAlpha = .16; g.fillStyle = ink[kind]; g.fillRect(0, y, TW, h);
+          const hunk = Number(row.closest('[data-h]')?.dataset.h ?? -1), last = bars[bars.length - 1];
+          if (last && last.hunk === hunk && last.kind === kind && y <= last.y + last.h + 1) last.h = Math.max(last.h, y + h - last.y);
+          else bars.push({ kind, hunk, y, h });
+        }
+        g.globalAlpha = .6; g.fillStyle = ink.ctx;
+        const bh = Math.max(h * .6, 1), by = y + (h - bh) / 2;
+        for (const m of t.textContent.matchAll(/\S+/g)) {
+          const x = x0 + m.index * MAP_CW; if (x >= TW) break;
+          g.fillRect(x, by, Math.min(m[0].length * MAP_CW, TW - x), bh);
+        }
+      });
+      g.globalAlpha = 1;
+      bars.forEach((k) => {
+        g.fillStyle = ink[k.kind]; g.fillRect(TW + 1, k.y, MAP_LANE - 2, Math.max(k.h, 3));
+        if (k.hunk === current) { g.strokeStyle = col('--tk-text-2'); g.lineWidth = 1; g.strokeRect(TW + .5, k.y - .5, MAP_LANE - 1, Math.max(k.h, 3) + 1); }
+      });
+      view();
+    };
+    draw();
+    el.addEventListener('scroll', view, { passive: true });
+    const ro = new ResizeObserver(draw);
+    ro.observe(el); ro.observe(body);
+    return () => { el.removeEventListener('scroll', view); ro.disconnect(); };
+  }, [scrollRef, collapsed, ...deps]);
 
   const seek = (e) => {
-    const el = scrollRef.current, tr = trackRef.current;
-    if (!el || !tr) return;
-    const box = tr.getBoundingClientRect();
-    const f = Math.min(1, Math.max(0, (e.clientY - box.top) / box.height));
-    el.scrollTop = f * el.scrollHeight - el.clientHeight / 2;
+    const el = scrollRef.current, r = bodyRef.current.getBoundingClientRect();
+    const y = (e.clientY - r.top) / sc.current;
+    el.scrollTop = y - el.clientHeight / 2;
   };
-  const onDown = (e) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    seek(e);
+  const pick = (e) => { // clique na faixa de marcas seleciona o trecho
+    const r = bodyRef.current.getBoundingClientRect(), y = e.clientY - r.top;
+    if (e.clientX - r.left < r.width - MAP_LANE) return;
+    const k = barsRef.current.find((b) => y >= b.y - 1 && y <= b.y + Math.max(b.h, 3) + 1);
+    if (k && k.hunk >= 0) onPick(k.hunk);
   };
-  const onMove = (e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e); };
-
+  const toggle = canToggle && (
+    <button type="button" className="dfc-map__toggle" onClick={onToggle}
+      title={collapsed ? 'Expandir minimapa' : 'Recolher minimapa'} aria-label={collapsed ? 'Expandir minimapa' : 'Recolher minimapa'}>
+      <Icon name={collapsed ? 'panel-right-open' : 'panel-right-close'} size={13} />
+    </button>
+  );
+  if (collapsed) return <div className="dfc-map is-collapsed">{toggle}</div>;
   return (
-    <div className="dfc-mini" aria-hidden="true" onPointerDown={onDown} onPointerMove={onMove}>
-      <div className="dfc-mini__track" ref={trackRef}>
-        {marks.map((m, i) => (
-          <span key={i} className={'dfc-mini__mk is-' + m.k + (m.hunk === current ? ' is-cur' : '')}
-            style={{ top: (m.top * 100) + '%', height: 'max(3px, ' + (m.h * 100) + '%)' }}
-            onPointerDown={(e) => { e.stopPropagation(); onPick(m.hunk); }} />
-        ))}
-        <span className="dfc-mini__view" style={{ top: (thumb.top * 100) + '%', height: (thumb.h * 100) + '%' }} />
+    <div className="dfc-map">
+      {toggle}
+      <div ref={bodyRef} className="dfc-map__body"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seek(e); pick(e); }}
+        onPointerMove={(e) => { if (e.buttons) seek(e); }}>
+        <canvas ref={cvRef} className="dfc-map__cv" />
+        <div className="dfc-map__view" style={{ top: v.top, height: v.h }} />
       </div>
     </div>
   );
@@ -123,7 +135,7 @@ const Cell = ({ kind, no, text, segs, lang }) => (
  * Resultado do diff. Uma única área de scroll com uma linha de grid por item,
  * assim os dois lados ficam sempre alinhados (scroll sincronizado de graça).
  */
-export function DiffView({ result, view, granularity, collapse, compare, lang, current, onMerge, onPick }) {
+export function DiffView({ result, view, granularity, collapse, compare, lang, current, onMerge, onPick, minimap = 'toggle', mapOpen = true, onMapToggle }) {
   const { a, b } = result;
   const rows = React.useMemo(() => pairRows(result), [result]);
   const [expanded, setExpanded] = React.useState(() => new Set());
@@ -162,7 +174,8 @@ export function DiffView({ result, view, granularity, collapse, compare, lang, c
   const withMap = (content) => (
     <div className="dfc-wrap">
       <div ref={scrollRef} className="dfc-scroll tk-scroll"><div className="dfc-content">{content}</div></div>
-      <Minimap scrollRef={scrollRef} deps={[items, view, inline, current]} current={current} onPick={onPick} />
+      {minimap !== 'off' && <Minimap scrollRef={scrollRef} deps={[items, view, inline, current]} current={current} onPick={onPick}
+        canToggle={minimap === 'toggle'} collapsed={minimap === 'toggle' && !mapOpen} onToggle={onMapToggle} />}
     </div>
   );
 
