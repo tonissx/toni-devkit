@@ -230,7 +230,17 @@ function createGitService({ file, run = defaultRun, broadcast = () => {}, now = 
     if (grep) args.push(`--grep=${String(grep).slice(0, 200)}`, '-i', '--fixed-strings');
     if (ref) { if (!validRev(ref)) throw new Error('Revisão inválida'); args.push(ref); } else args.push('--branches', '--tags', '--remotes', 'HEAD');
     if (f) args.push('--follow', '--', String(f));
-    return P.parseLog((await git(repo, args)).stdout);
+    const found = P.parseLog((await git(repo, args)).stdout);
+    
+    if (grep && !author && !f && !ref && !skip && /^[0-9a-f]{4,40}$/i.test(grep.trim())) {
+      const r = await git(repo, ['rev-parse', '--verify', '--quiet', `${grep.trim()}^{commit}`], { ok: [0, 1, 128] });
+      const hash = r.code === 0 ? r.stdout.trim() : '';
+      if (hash && !found.some((c) => c.hash === hash)) {
+        const [c] = P.parseLog((await git(repo, ['log', '-1', `--format=${P.LOG_FORMAT}`, hash])).stdout);
+        if (c) found.unshift(c);
+      }
+    }
+    return found;
   }
 
   /** Detalhes de um commit: mensagem completa e arquivos alterados (contra o 1º pai). */
