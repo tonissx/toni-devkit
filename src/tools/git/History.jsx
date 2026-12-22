@@ -253,7 +253,7 @@ export function History({ repo, status, run, focus }) {
     <div className="gt-history" ref={rootRef}>
       <div className="gt-history__main">
         <form className="gt-toolbar" onSubmit={(e) => { e.preventDefault(); setPages(1); setQuery({ grep: q.trim(), author: author.trim() }); }}>
-          <label className="gt-search"><Icon name="search" size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na mensagem" /></label>
+          <label className="gt-search"><Icon name="search" size={13} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na mensagem ou id do commit" /></label>
           <label className="gt-search"><Icon name="user" size={13} /><input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Autor" /></label>
           <button type="submit" className="gt-op is-ghost is-sm"><span>Filtrar</span></button>
           {(query.grep || query.author) && <button type="button" className="gt-op is-ghost is-sm" onClick={() => { setQ(''); setAuthor(''); setQuery({ grep: '', author: '' }); }}><Icon name="x" size={13} /><span>Limpar</span></button>}
